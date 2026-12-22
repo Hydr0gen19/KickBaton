@@ -99,8 +99,8 @@ exactly the condition that line was hand-rolling.
 
 ## Requirements
 
-**Everyone in the group needs KickBaton installed.** Both the assignment sync and
-the kick detection only work between clients that have it.
+**Everyone in the group needs KickBaton installed.** Assignment sync and kick
+broadcasts only work between clients that have it.
 
 ---
 
@@ -125,9 +125,14 @@ Options → AddOns → KickBaton. English and Italian.
 
 ## How the detection works
 
-Each client watches **only its own casts** and tells the group over addon
-messages. Nobody reads anyone else's cooldowns — they declare their own, which
-is both permitted and more accurate.
+Each client watches its own casts and tells the group over addon messages, with
+its real cooldown. Nobody reads anyone else's cooldowns.
+
+Midnight can block addon messages while a key is active. In a party, KickBaton
+also watches the other members' kicks directly, which does not need messages.
+This only works if the game lets addons read their spell IDs: after a pull,
+`/kickbaton status` shows whether a party kick was seen. Push your squads before
+the key starts.
 
 If a future patch closes that off, KickBaton detects the failure at load and
 disables the layer by itself, falling back to a keybinding. The board, the sync
