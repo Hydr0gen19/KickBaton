@@ -3,23 +3,14 @@ local _, ns = ...
 local L = ns.L
 local SelfReport = ns:NewModule("SelfReport")
 
--- The only module that watches combat at all, and it watches exactly one
--- player: you.
---
--- RegisterUnitEvent is scoped to "player" and "pet" and nothing else. We never
--- ask the game about anyone else's casts or cooldowns - the rest of the group
--- learns about your kick because you tell them, not because their client read
--- your state. That is what keeps the rotation working under the 12.1 change
--- that disabled friendly cooldown tracking.
+-- Watches kicks: your own casts on player and pet, plus party members' casts on party1-4.
 
 SelfReport.available = false
 SelfReport.interrupts = {}
 SelfReport.spellCount = 0
 SelfReport.primarySpellID = nil
 
--- RegisterUnitEvent takes at most two units per frame, so watching player, pet
--- and the four party slots means a small pool of frames. Worth it: the engine
--- does the filtering, and we never see an event for a unit we did not ask about.
+-- RegisterUnitEvent takes two units per frame, so player, pet and party slots share a small pool.
 local frames = {}
 SelfReport.partyWatch = false
 
@@ -37,11 +28,7 @@ function SelfReport:RefreshSpells()
 	end
 end
 
--- Reading our OWN cooldown is allowed, but the value can still arrive as a
--- secret depending on context - and any comparison against a secret raises an
--- error rather than returning false. Hence the pcall around the comparison
--- itself, not just the lookup. The table baseline is a fine fallback: modern
--- interrupt cooldowns are fixed and neither haste nor talents move them.
+-- Own cooldowns can be secret values and comparing one errors, so pcall wraps the comparison too.
 function SelfReport:GetOwnCooldown(spellID)
 	spellID = spellID or self.primarySpellID
 	if not spellID then return 0 end
@@ -81,21 +68,14 @@ local function OnCastSucceeded(_, _, spellID)
 
 	local actual = SelfReport:GetOwnCooldown(spellID)
 
-	-- Tell the group first, then apply locally, so both sides of the rotation
-	-- move from the same event.
+	-- Broadcast first, then apply locally, so both sides move from the same event.
 	if ns.Comm then
 		ns.Comm:BroadcastKick(actual)
 	end
 	ns.Rotation:RegisterKick(GetUnitName("player", true), actual)
 end
 
--- A party member's kick, seen directly.
---
--- This is the path that survives inside a key: it is a unit event, not an addon
--- message, so the Chat restriction does not touch it. The spell ID is documented
--- as secret for nameplate units - enemies - which is a different thing from a
--- party unit, but we cannot prove that from outside the game. So it is probed
--- rather than assumed, and every read is guarded.
+-- Party kicks work without addon messages, but the spell ID may be secret, so reads are guarded.
 local function OnPartyCast(unit, spellID)
 	if not SelfReport:IsEnabled() then return end
 
@@ -123,9 +103,7 @@ end
 function SelfReport:OnEnable()
 	self:RefreshSpells()
 
-	-- If a future patch closes this event off, registration is where it will
-	-- fail. Catch it here and drop to manual mode instead of erroring at the
-	-- worst possible moment, mid-pull.
+	-- If a patch blocks this event, registration fails here and manual mode takes over.
 	local frame = WatchUnits("player", "pet")
 
 	if not frame then
@@ -139,9 +117,7 @@ function SelfReport:OnEnable()
 		OnCastSucceeded(unit, castGUID, spellID)
 	end)
 
-	-- Watching the party directly means the rotation can keep moving even when
-	-- addon messages are blocked. When both paths deliver the same kick, the
-	-- de-duplication in Rotation:RegisterKick throws the second one away.
+	-- Keeps turns moving when messages are blocked; RegisterKick drops the duplicate when both arrive.
 	for _, pair in ipairs({ { "party1", "party2" }, { "party3", "party4" } }) do
 		local partyFrame = WatchUnits(pair[1], pair[2])
 		if partyFrame then
@@ -164,10 +140,6 @@ end
 
 --------------------------------------------------------------------------------
 -- /kickbaton status
---
--- Exists so that "is it actually working?" has an answer that does not involve
--- guessing, which matters more than usual given how much of this addon is
--- built around restrictions that may move.
 --------------------------------------------------------------------------------
 
 function ns.Status()
@@ -197,16 +169,14 @@ function ns.Status()
 		line(L["STATUS_NO_SQUAD"])
 	end
 
-	-- The question this addon now lives or dies on: can we see a group member's
-	-- kick without needing the chat channel at all?
+	-- Whether a party member's kick was seen without addon messages.
 	if SelfReport.partyWatch then
 		line(L["STATUS_PARTY_SEEN"])
 	else
 		line(L["STATUS_PARTY_WAITING"])
 	end
 
-	-- The single most useful line in a dungeon: whether the game is currently
-	-- letting us talk to the group at all.
+	-- Whether the game currently allows addon messages.
 	local blocked = ns.Restrictions:ChatBlocked()
 	if blocked == true then
 		line(L["STATUS_CHAT_BLOCKED"])

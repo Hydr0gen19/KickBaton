@@ -36,8 +36,8 @@ the part that actually cost effort.
 Drop the `KickBaton` folder into `World of Warcraft\_retail_\Interface\AddOns\`, so that
 `AddOns\KickBaton\KickBaton.toc` exists. `/reload`, then `/kickbaton status` to confirm.
 
-Everyone in the group needs it: both the assignment sync and the kick detection only
-work between clients that have it.
+Everyone in the group needs it: assignment sync and kick broadcasts only work between
+clients that have it.
 
 ---
 
@@ -91,6 +91,7 @@ taken by another squad are disabled.
 - **a dimmed name** — ready, but not their turn
 - **a grey name with a number** — on cooldown, seconds remaining
 - **a highlighted row** — your squad
+- **`! not syncing`** — the game is blocking addon messages, see [During a key](#during-a-key)
 
 Drag it anywhere. `/kickbaton scale 1.5` to resize (0.5 to 3.0).
 
@@ -117,6 +118,16 @@ strings mid-key.
 
 Push does **not** carry the profile name — squads land in the receiver's active
 profile. The export string does, and recreates the profile on the other side.
+
+### During a key
+
+Midnight can block addon messages while a key is active. Pushes and kick broadcasts do
+not arrive while that lasts, so push your squads before the key starts.
+
+In a party, KickBaton also watches the other members' kicks directly, which does not need
+addon messages. This only works if the game lets addons read their spell IDs. After a
+pull, `/kickbaton status` shows whether a party kick was seen and whether messages are
+blocked. If neither path works, each board only follows its own player's kicks.
 
 ---
 
@@ -195,15 +206,24 @@ import under a different name.
 
 Two principles hold everywhere in the code:
 
-**1. Never read another player's or an enemy's state.** Each client watches only
-itself — `RegisterUnitEvent` scoped to `player` and `pet` — and *tells* the group about
-its own kick. Nobody reads anyone else's cooldown; they declare it. This sidesteps the
-12.1 change that disabled friendly cooldown tracking, and it is more accurate as a side
-effect, since only you can know your own real cooldown.
+**1. Never read another player's cooldown or an enemy's state.** Kicks arrive in two ways:
+
+| Source | Units | Cooldown used |
+|---|---|---|
+| Your own cast, then broadcast to the group | `player`, `pet` | Your real one |
+| A party member's cast, seen directly | `party1` to `party4` | Baseline from `Core/Data.lua` |
+
+Both use `UNIT_SPELLCAST_SUCCEEDED`. No client reads another player's cooldown, so the
+12.1 change that disabled friendly cooldown tracking does not affect it. The second path
+keeps turns moving when addon messages are blocked. A party member's spell ID may still
+be a secret value, so every read is guarded.
+
+When both paths report the same kick, `Rotation:RegisterKick` ignores the second report
+within two seconds. Real interrupt cooldowns are at least twelve.
 
 **2. The marker never enters the logic.** It is never read, inferred or compared: it is
-a label the user configures and the addon draws. Rotation runs entirely on the *sender*
-of an addon message, which is unprotected data.
+a label the user configures and the addon draws. Rotation runs only on *who* kicked: the
+sender of an addon message, or the party unit that cast.
 
 ### Protocol
 
@@ -277,7 +297,7 @@ is the parser plus `/kickbaton status`. For runtime errors, BugSack and !BugGrab
 
 ### Known risks
 
-Self-report may be hit by future restrictions. The mitigation is structural rather than
+Kick detection may be hit by future restrictions. The mitigation is structural rather than
 reactive: `SelfReport` disables itself inside a `pcall` if registration fails, leaving
 the manual keybinding and the board, neither of which depends on anything protected.
 The test that protects the project is turning automatic detection off and confirming

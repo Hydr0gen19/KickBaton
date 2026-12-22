@@ -17,8 +17,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 local addonName, ns = ...
 
--- A missing locale key resolves to the key itself rather than nil, so a typo
--- shows up as visible text instead of silently blanking a label.
+-- A missing locale key shows the key itself, so typos are visible.
 setmetatable(ns.L, { __index = function(_, key) return key end })
 
 local L = ns.L
@@ -40,10 +39,7 @@ function ns:Print(msg, ...)
 end
 
 --------------------------------------------------------------------------------
--- Modules
---
--- Files are listed in load order in the TOC, so appending here gives a
--- deterministic init order and lets later modules depend on earlier ones.
+-- Modules, initialised in TOC order
 --------------------------------------------------------------------------------
 
 ns.modules = {}
@@ -56,11 +52,7 @@ function ns:NewModule(name)
 end
 
 --------------------------------------------------------------------------------
--- Events
---
--- One frame for the whole addon. Note that unit events are deliberately NOT
--- routed through here: SelfReport owns its own frame so it can use
--- RegisterUnitEvent and stay narrowly scoped to the player.
+-- Events: one shared frame; SelfReport owns separate frames for unit events
 --------------------------------------------------------------------------------
 
 local eventFrame = CreateFrame("Frame")
@@ -85,9 +77,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
 end)
 
 --------------------------------------------------------------------------------
--- Internal message bus
---
--- Keeps the data modules from having to know the UI exists.
+-- Internal message bus, so data modules do not need to know the UI
 --------------------------------------------------------------------------------
 
 local listeners = {}
@@ -132,9 +122,7 @@ local defaults = {
 		flash = true,
 	},
 	selfReport = true,
-	-- Which marker each character personally marks, keyed by character. A squad
-	-- can cover more than one, so this is a choice rather than something we can
-	-- derive.
+	-- Marker each character marks, keyed by character; a squad can cover several.
 	macroMarker = {},
 }
 
@@ -246,8 +234,7 @@ SlashCmdList["KICKBATON"] = function(input)
 				ns:Print(L["PROFILE_DELETED"], name)
 			end
 		elseif argument ~= "" then
-			-- Pass the whole argument, not just the first word: profile names
-			-- are allowed to contain spaces.
+			-- Pass the whole argument: profile names can contain spaces.
 			ns.Profiles:Switch(argument)
 		else
 			ns:Print("%s: %s", L["CONFIG_PROFILE"], ns.db.activeProfile)
@@ -263,8 +250,7 @@ end
 -- Globals needed by Bindings.xml and the addon compartment
 --------------------------------------------------------------------------------
 
--- Bindings.xml refers to both a header and a category; each needs its own
--- global or the keybinding panel files these under a raw token.
+-- Bindings.xml needs a global for both the header and the category.
 BINDING_HEADER_KICKBATON = L["BINDING_HEADER"]
 BINDING_CATEGORY_KICKBATON = L["BINDING_HEADER"]
 BINDING_NAME_KICKBATON_ADVANCE = L["BINDING_ADVANCE"]

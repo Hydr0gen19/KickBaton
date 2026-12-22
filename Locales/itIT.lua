@@ -1,5 +1,4 @@
--- Italian locale. Only the keys listed here are overwritten; anything missing
--- falls back to the English string from enUS.lua.
+-- Italian locale: missing keys fall back to enUS.lua.
 local _, ns = ...
 
 if GetLocale() ~= "itIT" then return end
@@ -142,6 +141,6 @@ L["OPT_HIDE_SOLO"]       = "Nascondi il tabellone fuori dal gruppo"
 L["OPT_SCALE"]           = "Scala del tabellone"
 L["OPT_SOUND"]           = "Suono quando tocca a te"
 L["OPT_FLASH"]           = "Lampeggio quando tocca a te"
-L["OPT_SELFREPORT"]      = "Rileva automaticamente i miei kick"
-L["OPT_SELFREPORT_TIP"]  = "Osserva solo i tuoi cast e lo comunica al gruppo. Spegnilo per avanzare il turno solo con la keybind."
+L["OPT_SELFREPORT"]      = "Rileva automaticamente i kick"
+L["OPT_SELFREPORT_TIP"]  = "Osserva i tuoi cast e lo comunica al gruppo. In un gruppo da cinque osserva anche i kick degli altri. Spegnilo per avanzare il turno solo con la keybind."
 L["OPT_OPEN_EDITOR"]     = "Apri l'editor delle squadre"

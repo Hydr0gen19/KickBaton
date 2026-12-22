@@ -4,8 +4,7 @@ local Data = ns:NewModule("Data")
 
 Data.MARKER_COUNT = 8
 
--- Blizzard ships localised names in RAID_TARGET_1..8, but fall back to English
--- so a missing global can never produce a nameless marker.
+-- English fallback for the localised RAID_TARGET_1..8 globals.
 local FALLBACK_MARKER_NAMES = {
 	"Star", "Circle", "Diamond", "Triangle", "Moon", "Square", "Cross", "Skull",
 }
@@ -34,18 +33,7 @@ function Data:MarkerIcons(markers, size)
 end
 
 --------------------------------------------------------------------------------
--- Interrupt spells
---
--- Only ever used to recognise the LOCAL player's own cast. We never look these
--- up for anyone else - other players report their own kicks over addon comms.
---
--- `cd` is the baseline cooldown and is only a fallback: when the client can
--- read its own cooldown it broadcasts the real number instead, which already
--- accounts for talents and haste.
---
--- Spell IDs age faster than anything else in this addon. Verify with
---   /dump C_Spell.GetSpellInfo(<id>)
--- and check the live watch list with /kickbaton status.
+-- Interrupt spells for own and party casts; cd is the baseline. Check IDs with C_Spell.GetSpellInfo.
 --------------------------------------------------------------------------------
 
 ns.INTERRUPTS = {
@@ -85,8 +73,7 @@ ns.INTERRUPTS = {
 		{ spellID = 57994,  cd = 12 },                              -- Wind Shear
 	},
 	WARLOCK = {
-		-- Pet abilities: these arrive on the "pet" unit, which is why
-		-- SelfReport registers pet as well as player.
+		-- Pet abilities arrive on the "pet" unit, so SelfReport registers it too.
 		{ spellID = 19647,  cd = 24, pet = true },                  -- Spell Lock (Felhunter)
 		{ spellID = 89766,  cd = 30, pet = true },                  -- Axe Toss (Felguard)
 	},
@@ -95,8 +82,7 @@ ns.INTERRUPTS = {
 	},
 }
 
--- The spec API has moved around between expansions; try the modern namespace
--- first and degrade to nil rather than erroring.
+-- The spec API moved between expansions, so try the modern namespace first and return nil on failure.
 local function GetActiveSpecID()
 	local index
 	if C_SpecializationInfo and C_SpecializationInfo.GetSpecialization then
@@ -120,11 +106,7 @@ end
 
 Data.GetActiveSpecID = function() return GetActiveSpecID() end
 
--- Returns spellID -> baseline cooldown for everything this character might use
--- as an interrupt. A superset is fine and deliberate: watching an extra spell
--- that the character cannot cast costs nothing, whereas missing the real one
--- would silently break the rotation. When the spec cannot be resolved we
--- include every candidate for the class.
+-- Returns spellID -> baseline cooldown; without a known spec, every class candidate is included.
 function Data:GetPlayerInterruptMap()
 	local _, class = UnitClass("player")
 	local candidates = ns.INTERRUPTS[class]
@@ -144,12 +126,7 @@ function Data:GetPlayerInterruptMap()
 	return map, count
 end
 
--- Every interrupt in the game, keyed by spell ID.
---
--- Used to recognise a PARTY MEMBER's interrupt from a unit event. We do not
--- know or care which class they are: if the spell they just landed is in this
--- set, it was a kick. That keeps the check to one table lookup and stays
--- correct even if our class/spec mapping is wrong somewhere.
+-- Every interrupt by spell ID, used to recognise a party member's kick.
 function Data:GetAllInterruptSpells()
 	if self.allInterrupts then return self.allInterrupts end
 

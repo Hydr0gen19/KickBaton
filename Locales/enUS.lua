@@ -1,5 +1,4 @@
--- enUS is the base locale. Every string the addon shows lives here first;
--- other locales overwrite individual keys and leave the rest in English.
+-- Base locale: every string lives here first; other locales override single keys.
 local _, ns = ...
 
 local L = {}
@@ -141,6 +140,6 @@ L["OPT_HIDE_SOLO"]       = "Hide the board when not in a group"
 L["OPT_SCALE"]           = "Board scale"
 L["OPT_SOUND"]           = "Play a sound when it is your turn"
 L["OPT_FLASH"]           = "Flash the board when it is your turn"
-L["OPT_SELFREPORT"]      = "Detect my own kicks automatically"
-L["OPT_SELFREPORT_TIP"]  = "Watches only your own casts and tells the group. Turn this off to advance the turn purely by keybind."
+L["OPT_SELFREPORT"]      = "Detect kicks automatically"
+L["OPT_SELFREPORT_TIP"]  = "Watches your own casts and tells the group. In a party it also watches the other members' kicks. Turn this off to advance the turn purely by keybind."
 L["OPT_OPEN_EDITOR"]     = "Open the squad editor"

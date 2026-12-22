@@ -3,12 +3,7 @@ local _, ns = ...
 local L = ns.L
 local Rotation = ns:NewModule("Rotation")
 
--- Runtime only, never saved: whose turn it is per squad, and when each player's
--- interrupt frees up again.
---
--- Every number in here is ours: cooldown expiries are built from GetTime() plus
--- a duration the kickbaton told us over comms. We never read another player's
--- cooldown, so nothing in this file can touch a secret value.
+-- Runtime only: turns per squad and cooldown expiries from broadcasts or baseline values, never read from others.
 
 Rotation.turn = {}
 Rotation.cooldowns = {}
@@ -44,9 +39,7 @@ function Rotation:IsMyTurn()
 	return self:TurnIndex(squadIndex) == memberIndex, squadIndex
 end
 
--- Move the pointer to the first member after `memberIndex` who is off cooldown.
--- If the whole squad is down, park on whoever comes back soonest so the board
--- still shows something useful instead of an arbitrary name.
+-- Moves to the next member off cooldown, or to whoever comes back soonest if none is.
 function Rotation:AdvancePast(squadIndex, memberIndex)
 	local squad = ns.Squads:Get(squadIndex)
 	if not squad then return end
@@ -75,13 +68,7 @@ function Rotation:AdvancePast(squadIndex, memberIndex)
 	ns:Fire("ROTATION_CHANGED")
 end
 
--- Called both for our own kick and for every kick reported by a group member.
--- `playerName` is all we need: the squad lookup supplies the rest, and the
--- marker never enters the calculation.
--- The same kick can now arrive twice: once as a unit event seen directly, once
--- as the addon message that player broadcast. Interrupt cooldowns are at least
--- twelve seconds, so two reports this close together are always the same kick
--- and never a second one.
+-- A kick can arrive twice, as a unit event and a message; real cooldowns are at least 12s.
 local DUPLICATE_WINDOW = 2
 local lastKick = {}
 
@@ -106,9 +93,7 @@ function Rotation:RegisterKick(playerName, cooldownSeconds)
 	return true
 end
 
--- Keybind path. Pressing it means "I just kicked", so it broadcasts exactly
--- like an auto-detected cast - which is what keeps the fallback honest if
--- self-report is ever switched off or blocked.
+-- Keybind path: broadcasts like a detected cast, so it also works with detection off.
 function Rotation:AdvanceManual()
 	local name = GetUnitName("player", true)
 	local squadIndex = ns.Squads:FindSquadOf(name)
@@ -137,14 +122,12 @@ function Rotation:Reset()
 end
 
 function Rotation:OnEnable()
-	-- Each pull starts from the top of every squad, so the order is predictable
-	-- rather than inherited from wherever the last pack happened to end.
+	-- Each pull starts from the top of every squad, so the order is predictable.
 	ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
 		Rotation:Reset()
 	end)
 
-	-- Squad indices shift when the roster is edited or a leader pushes, so any
-	-- pointer we were holding is meaningless afterwards.
+	-- Squad indices shift when the roster changes, so held turns are meaningless afterwards.
 	ns:On("SQUADS_CHANGED", function()
 		wipe(Rotation.turn)
 	end)
